@@ -1,5 +1,6 @@
 # --- build stage: compile the Vite app into static files
-FROM node:24-alpine AS build
+# the build stage runs on the builder's own platform (fast), only the final stage targets the server
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml ./

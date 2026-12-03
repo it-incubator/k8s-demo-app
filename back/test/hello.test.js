@@ -34,3 +34,9 @@ test('GET /api/health returns ok', async () => {
   const body = await (await fetch(`http://127.0.0.1:${PORT}/api/health`)).json();
   assert.deepEqual(body, { status: 'ok' });
 });
+
+test('GET /api/pods outside Kubernetes answers inCluster=false with no pods', async () => {
+  const body = await (await fetch(`http://127.0.0.1:${PORT}/api/pods`)).json();
+  assert.equal(body.inCluster, false);
+  assert.deepEqual(body.pods, []);
+});

@@ -5,9 +5,19 @@
 | Папка | Что это | Образ |
 |---|---|---|
 | `front/` | Vite + React + TypeScript, одна страница | `ghcr.io/it-incubator/k8s-demo-front` |
-| `back/` | NestJS, `GET /api/hello` и `GET /api/health` | `ghcr.io/it-incubator/k8s-demo-back` |
+| `back/` | NestJS: `GET /api/hello`, `GET /api/pods`, `GET /api/health` | `ghcr.io/it-incubator/k8s-demo-back` |
 
-Страница раз в 1,5 секунды спрашивает бэкенд и показывает: имя Pod'а, сервер (node), версию, значение из ConfigMap (`APP_MODE`) и замаскированное значение из Secret (`API_KEY`). Так наглядно видно балансировку между репликами и то, как настройки попадают в приложение.
+Страница рисует кластер: сервера и Pod'ы на них (синие — фронтенд, зелёные — бэкенд). Раз в 1,5 секунды она отправляет запрос бэкенду, и по диаграмме летит точка: Браузер → Ingress → Pod; Pod, который ответил, вспыхивает, на карточке растёт счётчик. Рядом лог запросов и ответ бэкенда (Pod, сервер, `APP_MODE` из ConfigMap и замаскированный `API_KEY` из Secret). Так видно балансировку между репликами, масштабирование, удаление Pod'ов и обновление версии.
+
+## Как страница узнаёт о Pod'ах
+
+`GET /api/pods` бэкенд отвечает данными из **Kubernetes API**: с токеном своего ServiceAccount он запрашивает `GET /api/v1/namespaces/<ns>/pods` и оставляет семь полей:
+
+```json
+{ "inCluster": true, "pods": [ { "name": "back-d59cc5dcd-4pm26", "app": "back", "node": "k8s-worker", "phase": "Running", "ready": true, "terminating": false, "version": "v1.0.0" } ] }
+```
+
+Для этого бэкенду нужны права `get` и `list` на Pod'ы (`ServiceAccount`, `Role`, `RoleBinding` лежат в манифесте бэкенда). Вне Kubernetes токена нет, бэкенд отвечает `inCluster: false`, и страница рисует только те Pod'ы, что уже ответили.
 
 ## Переменные бэкенда
 

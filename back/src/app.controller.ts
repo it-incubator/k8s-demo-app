@@ -1,5 +1,6 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
 import { hostname } from 'node:os';
+import { PodsService } from './pods.service';
 
 // Secret values must never be shown in full, even in a demo
 function mask(value?: string): string | null {
@@ -10,6 +11,8 @@ function mask(value?: string): string | null {
 
 @Controller()
 export class AppController {
+  constructor(@Inject(PodsService) private readonly podsService: PodsService) {}
+
   @Get('hello')
   hello() {
     return {
@@ -21,6 +24,12 @@ export class AppController {
       apiKey: mask(process.env.API_KEY), // comes from a Secret
       time: new Date().toISOString(),
     };
+  }
+
+  // All front and back Pods of the cluster: the page draws them as a diagram
+  @Get('pods')
+  pods() {
+    return this.podsService.list();
   }
 
   @Get('health')

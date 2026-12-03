@@ -1,5 +1,6 @@
 # --- build stage: install deps and compile TypeScript
-FROM node:24-alpine AS build
+# the build stage runs on the builder's own platform (fast), only the final stage targets the server
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
