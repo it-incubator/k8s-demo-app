@@ -1,0 +1,30 @@
+apiVersion: apps/v1                # версия API, в которой живёт тип Deployment
+kind: Deployment                   # тип объекта: «всегда держи N копий Pod'а»
+metadata:                          # данные об самом объекте
+  name: front                      # имя Deployment'а фронтенда
+spec:                              # желаемое состояние
+  replicas: 2                      # сколько Pod'ов фронтенда держать
+  selector:                        # как Deployment находит «свои» Pod'ы
+    matchLabels:                   # поиск по совпадению меток
+      app: front                   # «свои» — Pod'ы с меткой app=front
+  template:                        # шаблон, по которому создаются Pod'ы
+    metadata:                      # данные Pod'а
+      labels:                      # метки Pod'а
+        app: front                 # та же метка, что в selector
+    spec:                          # описание Pod'а
+      containers:                  # список контейнеров в Pod'е
+        - name: front              # имя контейнера
+          image: ghcr.io/it-incubator/k8s-demo-front:v1.0.0   # образ фронтенда из GHCR, версия v1.0.0
+          ports:                   # порты контейнера
+            - containerPort: 80    # nginx внутри образа слушает порт 80
+---                                # разделитель: дальше в этом же файле другой объект
+apiVersion: v1                     # версия API, в которой живёт тип Service
+kind: Service                      # тип объекта: постоянный адрес для группы Pod'ов
+metadata:                          # данные об самом объекте
+  name: front                      # имя Service; на него ссылается Ingress
+spec:                              # желаемое состояние
+  selector:                        # какие Pod'ы стоят за этим адресом
+    app: front                     # Pod'ы с меткой app=front
+  ports:                           # какие порты открыть
+    - port: 80                     # порт самого Service
+      targetPort: 80               # порт контейнера, куда Service передаёт трафик

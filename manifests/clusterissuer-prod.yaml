@@ -1,0 +1,13 @@
+apiVersion: cert-manager.io/v1     # версия API, которую добавил cert-manager
+kind: ClusterIssuer                # тип объекта: «кто выпускает сертификаты» для всего кластера
+metadata:                          # данные об самом объекте
+  name: letsencrypt-prod           # имя; на него ссылается аннотация в Ingress
+spec:                              # желаемое состояние
+  acme:                            # протокол автоматической выдачи сертификатов (его использует Let's Encrypt)
+    server: https://acme-v02.api.letsencrypt.org/directory   # боевой сервер Let's Encrypt (есть лимиты на выдачу)
+    privateKeySecretRef:           # куда сохранить приватный ключ аккаунта
+      name: letsencrypt-prod-account-key   # имя Secret'а, который cert-manager создаст сам
+    solvers:                       # как доказать Let's Encrypt, что домен наш
+      - http01:                    # способ HTTP-01: Let's Encrypt заходит по http и ищет файл-проверку
+          ingress:                 # проверочный адрес cert-manager публикует через Ingress
+            ingressClassName: traefik   # через какой ingress-контроллер: Traefik из k3s

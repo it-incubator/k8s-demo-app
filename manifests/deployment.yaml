@@ -1,0 +1,19 @@
+apiVersion: apps/v1                # версия API, в которой живёт тип Deployment
+kind: Deployment                   # тип объекта: «всегда держи N копий Pod'а»
+metadata:                          # данные об самом объекте
+  name: web                        # имя Deployment'а в кластере
+spec:                              # желаемое состояние
+  replicas: 3                     # сколько Pod'ов держать одновременно
+  selector:                        # как Deployment находит «свои» Pod'ы
+    matchLabels:                   # поиск по совпадению меток
+      app: web                     # «свои» — Pod'ы с меткой app=web
+  template:                        # шаблон, по которому создаются Pod'ы
+    metadata:                      # данные Pod'а
+      labels:                      # метки Pod'а
+        app: web                   # та же метка, что в selector, иначе Deployment не найдёт свои Pod'ы
+    spec:                          # описание Pod'а
+      containers:                  # список контейнеров в Pod'е
+        - name: web                # имя контейнера
+          image: nginx:alpine      # образ, из которого запускается контейнер
+          ports:                   # порты контейнера
+            - containerPort: 80    # nginx слушает порт 80 (подсказка для людей и Service)

@@ -1,0 +1,29 @@
+apiVersion: networking.k8s.io/v1   # версия API, в которой живёт тип Ingress
+kind: Ingress                      # тип объекта: правила входа в кластер снаружи (по домену и пути)
+metadata:                          # данные об самом объекте
+  name: app                        # имя Ingress
+  annotations:                     # дополнительные пометки, их читают другие компоненты
+    cert-manager.io/cluster-issuer: letsencrypt-prod   # cert-manager: выпусти сертификат через ClusterIssuer letsencrypt-prod
+spec:                              # желаемое состояние
+  tls:                             # настройки HTTPS
+    - hosts:                       # для каких доменов нужен сертификат
+        - k8s-demo.it-incubator.io # наш домен
+      secretName: app-tls          # в какой Secret cert-manager положит готовый сертификат и ключ
+  rules:                           # список правил маршрутизации
+    - host: k8s-demo.it-incubator.io   # правило действует для запросов к этому домену
+      http:                        # правила для http(s)-запросов
+        paths:                     # список путей
+          - path: /api             # запросы, начинающиеся с /api
+            pathType: Prefix       # сравнивать по префиксу, а не по точному совпадению
+            backend:               # куда отправить такие запросы
+              service:             # в Service
+                name: api          # с именем api (бэкенд)
+                port:              # на порт
+                  number: 3000     # 3000
+          - path: /                # все остальные запросы
+            pathType: Prefix       # сравнивать по префиксу
+            backend:               # куда отправить такие запросы
+              service:             # в Service
+                name: front        # с именем front (фронтенд)
+                port:              # на порт
+                  number: 80       # 80

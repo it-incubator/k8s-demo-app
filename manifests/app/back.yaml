@@ -1,0 +1,78 @@
+# Бэкенд читает список Pod'ов через Kubernetes API, чтобы страница могла нарисовать кластер.
+# Для этого ему выдан минимум: доступ только на чтение к Pod'ам в своём namespace.
+apiVersion: v1                     # версия API, в которой живёт тип ServiceAccount
+kind: ServiceAccount               # тип объекта: «учётная запись» для Pod'а (его личность в API)
+metadata:                          # данные об самом объекте
+  name: back                       # имя учётной записи
+---                                # разделитель: дальше другой объект
+apiVersion: rbac.authorization.k8s.io/v1   # версия API для прав доступа (RBAC)
+kind: Role                         # тип объекта: набор разрешений внутри одного namespace
+metadata:                          # данные об самом объекте
+  name: pod-reader                 # имя роли («читатель Pod'ов»)
+rules:                             # список разрешений
+  - apiGroups: [""]                # группа API; пустая строка = основная (core) группа
+    resources: ["pods"]            # к каким объектам относится правило: Pod'ы
+    verbs: ["get", "list"]         # что разрешено: получить один и получить список (без изменения и удаления)
+---                                # разделитель: дальше другой объект
+apiVersion: rbac.authorization.k8s.io/v1   # версия API для прав доступа (RBAC)
+kind: RoleBinding                  # тип объекта: привязка роли к учётной записи
+metadata:                          # данные об самом объекте
+  name: back-pod-reader            # имя привязки
+subjects:                          # кому выдаём права
+  - kind: ServiceAccount           # субъект — учётная запись
+    name: back                     # та самая ServiceAccount back
+roleRef:                           # какую роль выдаём
+  kind: Role                       # тип: Role
+  name: pod-reader                 # роль pod-reader из объекта выше
+  apiGroup: rbac.authorization.k8s.io   # группа API, в которой живёт Role
+---                                # разделитель: дальше другой объект
+apiVersion: apps/v1                # версия API, в которой живёт тип Deployment
+kind: Deployment                   # тип объекта: «всегда держи N копий Pod'а»
+metadata:                          # данные об самом объекте
+  name: back                       # имя Deployment'а бэкенда
+spec:                              # желаемое состояние
+  replicas: 3                      # сколько Pod'ов бэкенда держать
+  selector:                        # как Deployment находит «свои» Pod'ы
+    matchLabels:                   # поиск по совпадению меток
+      app: back                    # «свои» — Pod'ы с меткой app=back
+  template:                        # шаблон, по которому создаются Pod'ы
+    metadata:                      # данные Pod'а
+      labels:                      # метки Pod'а
+        app: back                  # та же метка, что в selector
+    spec:                          # описание Pod'а
+      serviceAccountName: back     # Pod работает под учётной записью back, поэтому получает её права
+      containers:                  # список контейнеров в Pod'е
+        - name: back               # имя контейнера
+          image: ghcr.io/it-incubator/k8s-demo-back:v1.0.0   # образ бэкенда из GHCR, версия v1.0.0
+          ports:                   # порты контейнера
+            - containerPort: 3000  # бэкенд слушает порт 3000
+          env:                     # переменные окружения, заданные прямо здесь
+            # сервер (нода), на который попал этот Pod; показывается на странице
+            - name: NODE_NAME      # имя переменной внутри контейнера
+              valueFrom:           # значение берётся не из текста, а из другого места
+                fieldRef:          # из поля самого Pod'а
+                  fieldPath: spec.nodeName   # поле «имя ноды, на которую назначен Pod»
+          # настройки и секреты; optional позволяет Pod'у стартовать, даже если их ещё нет
+          envFrom:                 # загрузить сразу все пары из ConfigMap/Secret как переменные
+            - configMapRef:        # источник: ConfigMap
+                name: app-config   # имя ConfigMap (app/configmap.yaml)
+                optional: true     # если его нет, не падать
+            - secretRef:           # источник: Secret
+                name: app-secret   # имя Secret
+                optional: true     # если его нет, не падать
+          # направлять трафик на Pod, только когда он готов (без ошибок при обновлениях)
+          readinessProbe:          # проверка готовности: пока она не пройдена, Pod не получает трафик
+            httpGet:               # проверять http-запросом
+              path: /api/health    # по этому адресу
+              port: 3000           # на этом порту
+---                                # разделитель: дальше другой объект
+apiVersion: v1                     # версия API, в которой живёт тип Service
+kind: Service                      # тип объекта: постоянный адрес для группы Pod'ов
+metadata:                          # данные об самом объекте
+  name: api                        # имя Service; на него ссылается Ingress (путь /api)
+spec:                              # желаемое состояние
+  selector:                        # какие Pod'ы стоят за этим адресом
+    app: back                      # Pod'ы с меткой app=back
+  ports:                           # какие порты открыть
+    - port: 3000                   # порт самого Service
+      targetPort: 3000             # порт контейнера, куда Service передаёт трафик

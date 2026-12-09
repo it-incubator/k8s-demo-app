@@ -1,0 +1,10 @@
+apiVersion: v1                     # версия API, в которой живёт тип Service
+kind: Service                      # тип объекта: постоянный адрес для группы Pod'ов
+metadata:                          # данные об самом объекте
+  name: web                        # имя Service; по нему другие Pod'ы обращаются внутри кластера
+spec:                              # желаемое состояние
+  selector:                        # какие Pod'ы стоят за этим адресом
+    app: web                       # Pod'ы с меткой app=web
+  ports:                           # какие порты открыть
+    - port: 80                     # порт самого Service
+      targetPort: 80               # порт контейнера, куда Service передаёт трафик
